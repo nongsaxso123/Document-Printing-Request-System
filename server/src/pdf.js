@@ -28,6 +28,16 @@ const CHROMIUM_PATH = process.env.CHROMIUM_PATH || "/usr/bin/chromium";
 const PORT = process.env.PORT || 3000;
 const ORIGIN = `http://localhost:${PORT}`;
 const TIMEOUT_MS = 20000;
+
+// One A4 page at 96 dpi (297 mm), and how far the form may be shrunk to fit
+// on it. A request with a full sign-off history (approved, printed, picked
+// up) or a long item list is taller than one page at 100%.
+const A4_HEIGHT_PX = 1122;
+const MIN_SCALE = 0.6;
+
+function pdfPageCount(pdfData) {
+  return (Buffer.from(pdfData).toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+}
 const CONCURRENCY = Math.max(1, Number.parseInt(process.env.PDF_CONCURRENCY || "2", 10) || 2);
 const MAX_WAITING = 10;
 
@@ -88,6 +98,8 @@ async function renderOnce(path, cookieHeader) {
     }
     const page = await browser.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
+    // A4 width, so the height measured below matches the printed layout.
+    await page.setViewport({ width: 794, height: A4_HEIGHT_PX });
     // The PDF only needs our own pages, scripts, styles and fonts (Sarabun
     // is self-hosted). Anything else (Google Fonts, avatars) is dropped.
     await page.setRequestInterception(true);
@@ -100,15 +112,39 @@ async function renderOnce(path, cookieHeader) {
     if (!navResponse || !navResponse.ok()) {
       throw new Error(`PDF source page ${path} returned ${navResponse ? navResponse.status() : "no response"}`);
     }
+    // The page sizes the form to one A4 page after it renders (--pf-fit,
+    // fitPrintDocToPage() in app.js); wait for that before printing.
+    await page.evaluate(() => window.__pfFit || null);
     await page.emulateMediaType("print");
-    const pdfData = await page.pdf({
+    const makePdf = (scale) => page.pdf({
       format: "A4",
       printBackground: true,
       timeout: TIMEOUT_MS,
+      scale,
       // 0: the 15mm border is body padding in the @media print CSS (see
       // style.css), which also keeps the browser's own header/footer off.
       margin: { top: "0", bottom: "0", left: "0", right: "0" }
     });
+    // The form must always be exactly one page. If it spills over, shrink
+    // it (Chromium re-lays it out at the smaller scale, so it still uses the
+    // full page width) and step down until it fits.
+    let pdfData = await makePdf(1);
+    if (pdfPageCount(pdfData) > 1) {
+      const contentPx = await page.evaluate(() => document.documentElement.scrollHeight);
+      let scale = Math.max(MIN_SCALE, Math.min(0.98, Math.floor((A4_HEIGHT_PX / contentPx) * 100) / 100));
+      for (;;) {
+        // At a smaller scale the page holds more layout height: let the form
+        // stretch to it (297mm page minus 30mm padding, 2mm spare), or the
+        // bottom of the sheet would be left blank.
+        await page.evaluate((s) => {
+          const doc = document.querySelector(".print-doc");
+          if (doc) doc.style.minHeight = (297 / s - 32).toFixed(1) + "mm";
+        }, scale);
+        pdfData = await makePdf(scale);
+        if (pdfPageCount(pdfData) <= 1 || scale <= MIN_SCALE) break;
+        scale = Math.max(MIN_SCALE, Math.round((scale - 0.03) * 100) / 100);
+      }
+    }
     // page.pdf() returns a Uint8Array, not a true Node Buffer — Express's
     // res.send() only recognizes Buffer.isBuffer() as binary and otherwise
     // JSON-serializes it (as {"0":37,"1":80,...}), silently producing a

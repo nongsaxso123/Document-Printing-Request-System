@@ -141,7 +141,17 @@
     timeBox.appendChild(hint);
     fieldWith(t("printingJobs.pickupTimeLabel"), timeBox, "ready-time-field");
 
-    const wheel = createTimeWheel(clock, { value: hhmm(Math.round(currentHours().start * 60)), minuteStep: TIME_STEP, inline: true });
+    // Turning the wheel means "at this time": switch the mode to match, so
+    // a time picked while "available now" was still selected isn't ignored.
+    const wheel = createTimeWheel(clock, {
+      value: hhmm(Math.round(currentHours().start * 60)),
+      minuteStep: TIME_STEP,
+      inline: true,
+      onChange: function () {
+        if (nowRadio.checked) atRadio.checked = true;
+        syncTime();
+      }
+    });
     function setClock(totalMinutes) {
       const m = Math.round(totalMinutes / TIME_STEP) * TIME_STEP;
       wheel.set(hhmm(m % (24 * 60)));
@@ -169,6 +179,7 @@
       if (!nowRadio.checked && !atRadio.checked) (today ? nowRadio : atRadio).checked = true;
       wheel.setDisabled(nowRadio.checked);
       const h = currentHours();
+      hint.classList.remove("is-error");
       hint.textContent = t("printingJobs.hoursHint").replace("{hours}", formatClockHour(h.start) + "–" + formatClockHour(h.end));
     }
     timeBox.addEventListener("change", syncTime);
@@ -182,8 +193,15 @@
       if (d && atRadio.checked) {
         const parts = wheel.get().split(":").map(Number);
         const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), parts[0], parts[1]);
-        // A time already past today simply means "now".
-        if (at > new Date()) availableFrom = at.toISOString();
+        // A set time must be the time the requester is told. One already
+        // past is not quietly turned into "now" (which could become the
+        // next opening, e.g. 09:00 tomorrow); ask for another time instead.
+        if (at <= new Date()) {
+          hint.textContent = t("printingJobs.timePast");
+          hint.classList.add("is-error");
+          return false;
+        }
+        availableFrom = at.toISOString();
       }
       return { pickupLocationId: placeSelect ? placeSelect.value : undefined, pickupAvailableFrom: availableFrom };
     };

@@ -83,9 +83,9 @@ const FINISHING_PAGE_LIMITS = {
 };
 const PAPER_SOURCE_TH = { office: "ฝ่ายทะเบียนจัดเตรียมให้", requester: "ผู้ขอจัดเตรียมเอง" };
 
-// Copy Label's auto-run numbers are zero-padded to 3 digits (001..999) —
-// capping copies here keeps that format from overflowing to 4 digits.
-const MAX_COPIES = 999;
+// Upper bound on copies per request. Copy Label run numbers widen to 4 digits
+// when the range passes 999 (see copyLabelRangeText in app.js).
+const MAX_COPIES = 9999;
 
 const STATUS_TO_CODE = {
   AWAITING_ORIGINAL_DOCUMENT: "awaiting",

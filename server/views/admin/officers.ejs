@@ -22,11 +22,11 @@
               <span class="field-error" id="email-error" data-i18n="admin.emailError.invalid">ต้องเป็นอีเมลที่ลงท้ายด้วย @mfu.ac.th เท่านั้น</span>
             </div>
           </div>
-          <label class="of-admin-check">
-            <input type="checkbox" id="new-officer-admin">
-            <span data-i18n="admin.alsoAdmin">ให้สิทธิ์ผู้ดูแลระบบด้วย</span>
-          </label>
-          <div class="form-actions" style="justify-content:flex-start; margin-top:14px;">
+          <div class="of-add-actions">
+            <label class="of-admin-check">
+              <input type="checkbox" id="new-officer-admin">
+              <span data-i18n="admin.alsoAdmin">ให้สิทธิ์ผู้ดูแลระบบด้วย</span>
+            </label>
             <button type="submit" class="btn btn-primary" data-i18n="admin.addBtn">เพิ่มเจ้าหน้าที่</button>
           </div>
         </form>
@@ -34,16 +34,18 @@
     </div>
 
     <div class="card admin-card">
-      <div class="card-header"><span data-i18n="admin.tableTitle">รายชื่อเจ้าหน้าที่ปัจจุบัน</span></div>
+      <div class="card-header">
+        <span data-i18n="admin.tableTitle">รายชื่อเจ้าหน้าที่ปัจจุบัน</span>
+        <span class="of-count" id="officer-count"></span>
+      </div>
       <div class="card-body" style="padding:0;">
-        <table class="data-table">
+        <table class="data-table of-table">
+          <colgroup><col><col class="of-col-role"><col class="of-col-added"><col class="of-col-action"></colgroup>
           <thead>
             <tr>
               <th data-i18n="admin.th.name">ชื่อ-นามสกุล</th>
-              <th data-i18n="admin.th.email">อีเมล</th>
               <th data-i18n="admin.th.role">บทบาท</th>
-              <th data-i18n="admin.th.assignedBy">มอบสิทธิ์โดย</th>
-              <th data-i18n="admin.th.assignedDate">วันที่มอบสิทธิ์</th>
+              <th data-i18n="admin.th.assignedBy">เพิ่มโดย</th>
               <th data-i18n="admin.th.action">การดำเนินการ</th>
             </tr>
           </thead>
@@ -96,37 +98,43 @@
     const lang = getLang();
     const tbody = document.getElementById("officer-table-body");
 
+    document.getElementById("officer-count").textContent = officers.length
+      ? t("admin.count").replace("{n}", officers.length) : "";
+
     if (officers.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">' + t("admin.empty") + '</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-state">' + esc(t("admin.empty")) + '</td></tr>';
       return;
     }
 
+    // Four columns: name with email under it | role (and who granted admin) |
+    // who added them, with the date under it | actions. The old six separate
+    // columns were too wide for laptop screens.
     tbody.innerHTML = officers.map(function (a) {
       const isSelf = a.email.toLowerCase() === SELF_EMAIL;
-      // Who granted the admin role is shown here, not in "Added by" —
-      // that column is who added this person as an officer.
-      const grant = a.isAdmin && a.adminGrantedBy
-        ? '<div class="of-grant">' +
-            (a.adminGrantedAt ? '<div>' + esc(t("admin.grantedAt").replace("{date}", formatDate(new Date(a.adminGrantedAt), lang))) + '</div>' : "") +
-            '<div>' + esc(t("admin.grantedBy").replace("{email}", a.adminGrantedBy)) + '</div></div>'
-        : "";
-      const role = a.isAdmin
-        ? '<span class="of-role is-admin">' + esc(t("user.role.admin")) + '</span>' + grant
-        : '<span class="of-role">' + esc(t("user.role.officer")) + '</span>';
+      const role = '<span class="of-role' + (a.isAdmin ? " is-admin" : "") + '">' +
+        esc(t(a.isAdmin ? "user.role.admin" : "user.role.officer")) + '</span>';
+      // Who granted the admin role, only when it says something the
+      // "Added by" column doesn't already (a different person or day).
+      const addedDay = formatDate(new Date(a.assignedDate + "T00:00:00"), lang);
+      const grantDay = a.adminGrantedAt ? formatDate(new Date(a.adminGrantedAt), lang) : "";
+      const sameAsAdded = String(a.adminGrantedBy || "").toLowerCase() === String(a.assignedBy || "").toLowerCase()
+        && (!grantDay || grantDay === addedDay);
+      let grant = "";
+      if (a.isAdmin && a.adminGrantedBy && !sameAsAdded) {
+        grant = a.adminGrantedAt
+          ? t("admin.grantedLine").replace("{date}", formatDate(new Date(a.adminGrantedAt), lang)).replace("{email}", a.adminGrantedBy)
+          : t("admin.grantedByLine").replace("{email}", a.adminGrantedBy);
+      }
       const actions = isSelf
         ? '<span class="of-self">' + esc(t("admin.selfNote")) + '</span>'
-        : '<div class="of-actions">' +
-            '<button type="button" class="btn btn-secondary of-btn" data-role-email="' + esc(a.email) + '" data-name="' + esc(a.name) + '" data-make-admin="' + (a.isAdmin ? "0" : "1") + '">' +
-              esc(t(a.isAdmin ? "admin.revokeAdminBtn" : "admin.grantAdminBtn")) + '</button>' +
-            '<button type="button" class="btn btn-danger of-btn" data-email="' + esc(a.email) + '" data-name="' + esc(a.name) + '">' + esc(t("admin.revokeBtn")) + '</button>' +
-          '</div>';
+        : '<button type="button" class="btn btn-secondary" data-role-email="' + esc(a.email) + '" data-name="' + esc(a.name) + '" data-make-admin="' + (a.isAdmin ? "0" : "1") + '">' +
+            esc(t(a.isAdmin ? "admin.revokeAdminBtn" : "admin.grantAdminBtn")) + '</button>' +
+          '<button type="button" class="btn btn-danger" data-email="' + esc(a.email) + '" data-name="' + esc(a.name) + '">' + esc(t("admin.revokeBtn")) + '</button>';
       return '<tr>' +
-        '<td>' + esc(a.name) + '</td>' +
-        '<td>' + esc(a.email) + '</td>' +
-        '<td>' + role + '</td>' +
-        '<td>' + esc(a.assignedBy) + '</td>' +
-        '<td>' + esc(formatDate(new Date(a.assignedDate + "T00:00:00"), lang)) + '</td>' +
-        '<td>' + actions + '</td>' +
+        '<td><div class="of-name">' + esc(a.name) + '</div><div class="of-sub">' + esc(a.email) + '</div></td>' +
+        '<td>' + role + (grant ? '<div class="of-sub">' + esc(grant) + '</div>' : "") + '</td>' +
+        '<td><div class="of-by">' + esc(a.assignedBy || "-") + '</div><div class="of-sub">' + esc(formatDate(new Date(a.assignedDate + "T00:00:00"), lang)) + '</div></td>' +
+        '<td><div class="of-actions">' + actions + '</div></td>' +
         '</tr>';
     }).join("");
 

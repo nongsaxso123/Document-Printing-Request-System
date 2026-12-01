@@ -344,6 +344,7 @@ app.get("/auth/google/callback", loginLimiter,
       req.logIn(user, { keepSessionInfo: true }, function (err) {
         if (err) return next(err);
         req.session.loginAt = Date.now(); // starts the SESSION_MAX_AGE_MS clock above
+        delete req.session.kioskGoogleNoticeShown; // /kiosk reminds once per sign-in
         const kiosk = req.session.returnTo === "/kiosk";
         if (kiosk) req.session.kioskOnly = true; // see kioskAllows() above
         else delete req.session.kioskOnly;

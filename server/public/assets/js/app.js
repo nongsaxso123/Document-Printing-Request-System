@@ -303,12 +303,13 @@ function paperResponsibilityText(paperSource, totalSheets, lang) {
     .replace("{buffered}", buffered.toLocaleString(numFmt));
 }
 
-/** FR-18's Copy Label range preview (e.g. "M-001 – M-050"), zero-padded to 3 digits, or null when there isn't enough data to compute one. */
+/** FR-18's Copy Label range preview (e.g. "M-001 – M-050"), zero-padded to 3 digits (4 once the range passes 999), or null when there isn't enough data to compute one. */
 function copyLabelRangeText(prefix, start, numberOfCopies) {
   const copies = Number(numberOfCopies) || 0;
   if (start === null || start === undefined || start === "" || !copies) return null;
-  const pad = (n) => String(n).padStart(3, "0");
   const end = Number(start) + copies - 1;
+  const width = Math.max(3, String(end).length);
+  const pad = (n) => String(n).padStart(width, "0");
   return `${prefix || ""}${pad(start)} – ${prefix || ""}${pad(end)}`;
 }
 
@@ -588,6 +589,94 @@ function renderPrintForm(record) {
 
   const claim = record.claimCode ? `Claim Code: ${record.claimCode}   ` : "";
   pfSet(document.getElementById("pf-footnote"), claim + t("pf.generated"), claim + pfBilingualKey("pf.generated"));
+  schedulePrintFit();
+}
+
+/* One-page fit for the browser's own print (Cmd+P / Ctrl+P). A request
+   with a long sign-off history or item list is taller than one A4 page, and
+   CSS alone can't shrink a page to fit. So after every render, lay the form
+   out offscreen exactly as it prints (an A4-wide hidden frame with the
+   @media print rules switched on), measure it, and store the shrink factor
+   in --pf-fit, which the print CSS applies as zoom. The server PDF
+   (src/pdf.js) waits for window.__pfFit so it gets the same layout. */
+let pfFitTimer = null;
+function schedulePrintFit() {
+  clearTimeout(pfFitTimer);
+  window.__pfFit = new Promise(function (resolve) {
+    pfFitTimer = setTimeout(function () { fitPrintDocToPage().then(resolve, resolve); }, 100);
+  });
+}
+
+// Every stylesheet rule as it applies when printing: @media print blocks
+// switched on, screen-only blocks dropped, everything else unchanged.
+function printLayoutCss() {
+  let css = "";
+  const walk = function (rules) {
+    for (const rule of rules) {
+      if (rule.media) {
+        const media = rule.media.mediaText.trim();
+        if (media === "print") walk(rule.cssRules);
+        else if (/\bscreen\b/.test(media) || /\bprint\b/.test(media)) continue;
+        else css += rule.cssText + "\n";
+      } else {
+        css += rule.cssText + "\n";
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    walk(rules);
+  }
+  return css;
+}
+
+function fitPrintDocToPage() {
+  const doc = document.querySelector(".print-doc");
+  if (!doc) return Promise.resolve();
+  const MM = 96 / 25.4;
+  // The form's room on the page: 265mm (see .print-doc in style.css), less
+  // 2% spare for browsers whose text runs a little longer than Chromium's.
+  // On Mac Safari the page margins are Safari's own (see markSafariPrint),
+  // so leave extra room for them and for its optional header/footer.
+  markSafariPrint();
+  const budget = (isDesktopSafari() ? 250 : 265) * MM * 0.98;
+  return new Promise(function (resolve) {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.tabIndex = -1;
+    frame.style.cssText = "position:absolute;left:-10000px;top:0;width:" + Math.round(210 * MM) + "px;height:" + Math.round(297 * MM) + "px;border:0;visibility:hidden;";
+    let done = false;
+    const finish = function (fit) {
+      if (done) return;
+      done = true;
+      if (fit) document.documentElement.style.setProperty("--pf-fit", String(fit));
+      frame.remove();
+      resolve();
+    };
+    document.body.appendChild(frame);
+    setTimeout(function () { finish(null); }, 5000);
+    // Relative font URLs in the CSS resolve against style.css's own address.
+    const mainSheet = document.querySelector('link[rel="stylesheet"][href*="style.css"]');
+    const base = mainSheet ? "<base href=\"" + mainSheet.href.replace(/"/g, "&quot;") + "\">" : "";
+    const fd = frame.contentDocument;
+    fd.open();
+    fd.write("<!doctype html><html><head><meta charset=\"utf-8\">" + base +
+      "<style>" + printLayoutCss() + ".print-doc{min-height:0 !important;zoom:1 !important;}</style></head>" +
+      "<body><div class=\"app\"><main class=\"app-main\"><div class=\"card\">" + doc.outerHTML + "</div></main></div></body></html>");
+    fd.close();
+    // Wait until the fonts the form uses have loaded, then measure.
+    const measure = function () {
+      if (done) return;
+      const clone = fd.querySelector(".print-doc");
+      void clone.offsetHeight; // lay out first, so the fonts it uses start loading
+      (fd.fonts ? fd.fonts.ready : Promise.resolve()).then(function () {
+        const height = clone.getBoundingClientRect().height;
+        finish(height > budget ? Math.max(0.6, Math.floor((budget / height) * 1000) / 1000) : 1);
+      }, function () { finish(null); });
+    };
+    measure();
+  });
 }
 
 /* =====================================================================
@@ -943,7 +1032,7 @@ const TRANSLATIONS = {
   "field.itemList.placeholder": { th: "เช่น เอกสารประมวลรายวิชา บทที่ 1-5, ใบปะหน้า", en: "e.g. Course syllabus chapters 1-5, cover sheet" },
   "field.originalPages": { th: "จำนวนหน้าต้นฉบับ *", en: "Original Page Count *" },
   "field.copies": { th: "จำนวนชุดที่ต้องการ *", en: "Number of Copies *" },
-  "field.copies.maxError": { th: "จำนวนชุดต้องไม่เกิน 999 ชุด", en: "Number of copies cannot exceed 999." },
+  "field.copies.maxError": { th: "จำนวนชุดต้องไม่เกิน 9,999 ชุด", en: "Number of copies cannot exceed 9,999." },
   "field.completionDate": { th: "วันที่ต้องการรับเอกสาร *", en: "Requested Completion Date *" },
   "field.completionDate.placeholder": { th: "เลือกวันที่", en: "Select a date" },
   "field.completionDate.error": { th: "กรุณาเลือกวันที่ห่างจากวันนี้อย่างน้อย 3 วันทำการ", en: "Please choose a date at least 3 business days from today." },
@@ -960,7 +1049,7 @@ const TRANSLATIONS = {
   "newRequest.error.copyLabelManual": { th: "เลขรันประจำชุดแบบกรอกเองไม่ถูกต้อง", en: "Manually Entered Copy Labels Are Invalid" },
   "newRequest.error.copyLabelManual.body": { th: "กรุณากรอกข้อความที่ต้องการใช้กับทุกชุด", en: "Please enter the label text to use for every copy." },
   "newRequest.error.copiesOutOfRange": { th: "จำนวนชุดไม่ถูกต้อง", en: "Invalid Number of Copies" },
-  "newRequest.error.copiesOutOfRange.body": { th: "กรุณาระบุจำนวนชุดระหว่าง 1 ถึง 999 ชุด", en: "Please enter a number of copies between 1 and 999." },
+  "newRequest.error.copiesOutOfRange.body": { th: "กรุณาระบุจำนวนชุดระหว่าง 1 ถึง 9,999 ชุด", en: "Please enter a number of copies between 1 and 9,999." },
   "newRequest.error.dropoffLocation": { th: "สถานที่ส่งเอกสารไม่ถูกต้อง", en: "Invalid drop-off location" },
   "newRequest.error.dropoffLocation.body": { th: "สถานที่ที่เลือกไม่เปิดให้ส่งเอกสารแล้ว กรุณาเลือกสถานที่ใหม่", en: "The selected place no longer accepts drop-offs. Please choose another." },
   "field.finishingMethod.examLocked": { th: "ข้อสอบเลือกได้เฉพาะ \"ไม่ต้องการ\" หรือ \"เย็บมุม\"", en: "Exams may only use \"None\" or \"Corner Staple\"." },
@@ -973,6 +1062,8 @@ const TRANSLATIONS = {
   "field.printSide": { th: "รูปแบบการพิมพ์ (หน้า) *", en: "Print Side *" },
   "field.documentType": { th: "ประเภทเอกสาร *", en: "Document Type *" },
   "field.documentType.hint": { th: "เลือกได้ประเภทเดียวต่อคำขอ ถ้ามีทั้งสองประเภทให้แยกส่ง", en: "One type per request. Submit separately if you have both." },
+  "field.paperSource.pickTypeFirst": { th: "เลือกประเภทเอกสารก่อน", en: "Choose the document type first." },
+  "field.paperSource.generalLocked": { th: "เอกสารทั่วไป ผู้ขอจัดเตรียมกระดาษเอง", en: "General documents: you provide the paper." },
   "field.paperSource": { th: "ผู้จัดเตรียมกระดาษ *", en: "Paper Source *" },
   "field.paperSource.fixedNotice": { th: "เอกสารทั่วไป: ผู้ขอเป็นผู้จัดเตรียมกระดาษเอง (Requester-provided) ไม่มีตัวเลือกอื่น", en: "General Document: paper is always Requester-provided, no other choice." },
   "field.copyLabel.toggle": { th: "ต้องการเลขรันประจำชุด (Copy Label) หรือไม่", en: "Add a running number to each copy (Copy Label)" },
@@ -1181,6 +1272,7 @@ const TRANSLATIONS = {
   "printingJobs.pagesBreakdownShort": { th: "{pages} หน้า × {copies} ชุด", en: "{pages} × {copies} copies" },
   "timeWheel.unit.short": { th: "น.", en: "" },
   "printingJobs.confirmReady.question": { th: "ปริ้นและแพ็กเอกสารครบแล้ว พร้อมส่งมอบให้ผู้ขอใช่ไหม", en: "Printing and packing are done and this job is ready for pickup?" },
+  "printingJobs.timePast": { th: "เวลานี้ผ่านไปแล้ว เลือกเวลาใหม่ หรือเลือก \"พร้อมรับทันที\"", en: "That time has already passed. Pick a later time or choose \"Available now\"." },
   "printingJobs.setTime": { th: "กำหนดเวลา", en: "Set a time" },
   "printingJobs.hoursHint": { th: "ผู้ขอจะได้รับแจ้งเวลานี้ พร้อมเวลาทำการของสถานที่ ({hours} น.)", en: "The requester is told this time, together with the place's opening hours ({hours})." },
   "printingJobs.availableNow": { th: "พร้อมรับทันที", en: "Available now" },
@@ -1233,6 +1325,10 @@ const TRANSLATIONS = {
   "kiosk.wrongAccountTitle": { th: "เข้าสู่ระบบผิดบัญชี", en: "Signed in with the wrong account" },
   "kiosk.wrongAccount": { th: "บัญชีนี้ไม่ใช่บัญชีเจ้าหน้าที่ จึงใช้งานจุดรับเอกสารนี้ไม่ได้", en: "This account isn't an Officer account, so it can't be used at this pickup station." },
   "kiosk.logoutBtn": { th: "ออกจากระบบ", en: "Sign Out" },
+  "kiosk.googleNotice.title": { th: "ออกจากระบบ Google ก่อนเปิดให้บริการ", en: "Sign out of Google before opening the kiosk" },
+  "kiosk.googleNotice.link": { th: "ไปหน้าออกจากระบบ Google", en: "Go to Google sign-out" },
+  "kiosk.googleNotice.body": { th: "จุดรับเอกสารนี้ยังใช้งานได้ตามปกติหลังออกจากระบบ Google และจะไม่มีใครเปิด Gmail ของคุณจากเครื่องนี้ได้", en: "This kiosk keeps working after you sign out of Google, and no one can open your Gmail on this machine." },
+  "kiosk.googleNotice.close": { th: "ปิด", en: "Close" },
   "kiosk.responsibleOfficer": { th: "เจ้าหน้าที่ผู้รับผิดชอบ", en: "Responsible Officer" },
 
   "crumb.history": { th: "ประวัติคำขอทั้งหมด / <strong>ภาพรวม</strong>", en: "History / Audit Log / <strong>Overview</strong>" },
@@ -1291,6 +1387,9 @@ const TRANSLATIONS = {
   "admin.th.assignedBy": { th: "เพิ่มโดย", en: "Added By" },
   "admin.th.assignedDate": { th: "วันที่เพิ่ม", en: "Date Added" },
   "admin.grantedBy": { th: "โดย {email}", en: "by {email}" },
+  "admin.count": { th: "{n} คน", en: "{n} people" },
+  "admin.grantedLine": { th: "เป็นผู้ดูแลตั้งแต่ {date} โดย {email}", en: "Admin since {date}, granted by {email}" },
+  "admin.grantedByLine": { th: "ให้สิทธิ์ผู้ดูแลโดย {email}", en: "Admin granted by {email}" },
   "admin.grantedAt": { th: "ให้สิทธิ์เมื่อ {date}", en: "Granted on {date}" },
   "admin.th.action": { th: "การดำเนินการ", en: "Action" },
   "admin.revokeBtn": { th: "เพิกถอนสิทธิ์", en: "Revoke" },
@@ -2475,11 +2574,31 @@ function initNavDrawer() {
   window.matchMedia("(min-width: 1025px)").addEventListener("change", function (e) { if (e.matches) setOpen(false); });
 }
 
-// "Print request form" button. iPhone/iPad (every iOS browser is WebKit)
-// ignores the form's A4 page setup when printing a web page and adds its own
-// margins, so the one-page form spilled onto a 2nd page. There, open the
-// server-made PDF instead: it is a fixed one-page A4 that iOS prints as is.
-// Everywhere else the browser's own print keeps working as before.
+// Desktop Safari (Mac). It ignores "@page { margin: 0 }" and puts its own
+// margins (and optional header/footer) around the page, so the form gets
+// its own print setup there: see markSafariPrint() and fitPrintDocToPage().
+function isDesktopSafari() {
+  const ua = navigator.userAgent;
+  const isIOS = window.CSS && CSS.supports && CSS.supports("-webkit-touch-callout", "none");
+  return !isIOS && /Safari\//.test(ua) && !/Chrome\/|Chromium\/|CriOS\/|FxiOS\/|Edg\//.test(ua);
+}
+
+// On Safari: drop the 15mm body padding when printing and ask for 15mm page
+// margins instead (Safari either honours them or uses its own, which are
+// about the same), so the margins are never counted twice.
+function markSafariPrint() {
+  if (!isDesktopSafari() || document.getElementById("pf-safari-print")) return;
+  document.documentElement.classList.add("pf-safari");
+  const style = document.createElement("style");
+  style.id = "pf-safari-print";
+  style.textContent = "@media print { @page { size: A4; margin: 15mm; } }";
+  document.head.appendChild(style);
+}
+
+// "Print request form" button: the browser's own print dialog, the same as
+// Cmd+P / Ctrl+P (the form is shrunk to one page by fitPrintDocToPage()).
+// Only iPhone/iPad, which ignore the page setup entirely, open the
+// server-made one-page PDF to print from instead.
 function printRequestForm(pdfUrl) {
   const isIOS = window.CSS && CSS.supports && CSS.supports("-webkit-touch-callout", "none");
   if (isIOS && pdfUrl) {
@@ -2587,6 +2706,9 @@ function showConfirmModal(options) {
   newConfirmBtn.addEventListener("click", function () {
     const handler = modalConfirmHandler;
     const chosen = getExtra ? getExtra() : undefined;
+    // A builder's getter returns false when what was entered can't be sent
+    // (it shows its own message); the dialog then stays open.
+    if (chosen === false) return;
     closeModal();
     if (handler) handler(chosen);
   });
@@ -3067,7 +3189,12 @@ function createTimeWheel(root, opts) {
   set(opts.value);
 
   return {
-    get: function () { return value; },
+    // An inline wheel is read straight off its columns, so a value scrolled
+    // to just before the confirm click (still settling) isn't lost.
+    get: function () {
+      if (opts.inline && hourCol.scrollHeight > 0) commit();
+      return value;
+    },
     set: set,
     setDisabled: function (disabled) {
       toggle.disabled = !!disabled;

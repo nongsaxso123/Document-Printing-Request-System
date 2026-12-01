@@ -61,8 +61,14 @@ router.get("/", (req, res) => {
     req.session.kioskOnly = true;
     audit.record({ actorEmail: req.user.email, action: "auth.kioskLock", entityType: "auth", entityLabel: req.user.role });
   }
+  // Once per sign-in: remind the officer to sign out of Google on this
+  // browser (the kiosk keeps working, our session doesn't depend on it),
+  // so whoever walks up can't open Gmail etc. in a new tab.
+  const showGoogleNotice = authorized && !req.session.kioskGoogleNoticeShown;
+  if (showGoogleNotice) req.session.kioskGoogleNoticeShown = true;
   res.render("kiosk/claim-lookup", {
     authorized,
+    showGoogleNotice,
     loggedIn: !!req.user,
     officerName: authorized ? req.user.name : null,
     // Shown on the "wrong account" screen so whoever's stuck signed in on

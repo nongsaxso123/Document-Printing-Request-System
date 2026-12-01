@@ -42,7 +42,7 @@
         <span data-i18n="newRequest.error.itemListTooLong.body">พิมพ์ได้ไม่เกิน 120 ตัวอักษร เพื่อให้ใบคำขออยู่ในกระดาษหน้าเดียว</span>
         <% } else if (error === "copies-out-of-range") { %>
         <strong data-i18n="newRequest.error.copiesOutOfRange">จำนวนชุดไม่ถูกต้อง</strong><br>
-        <span data-i18n="newRequest.error.copiesOutOfRange.body">กรุณาระบุจำนวนชุดระหว่าง 1 ถึง 999 ชุด</span>
+        <span data-i18n="newRequest.error.copiesOutOfRange.body">กรุณาระบุจำนวนชุดระหว่าง 1 ถึง 9,999 ชุด</span>
         <% } else if (error === "dropoff-location-invalid") { %>
         <strong data-i18n="newRequest.error.dropoffLocation">สถานที่ส่งเอกสารไม่ถูกต้อง</strong><br>
         <span data-i18n="newRequest.error.dropoffLocation.body">สถานที่ที่เลือกไม่เปิดให้ส่งเอกสารแล้ว กรุณาเลือกสถานที่ใหม่</span>
@@ -116,7 +116,7 @@
         <div class="card-body form-fields">
           <div class="form-grid">
 
-          <div class="field">
+          <div class="field span-2">
             <label data-i18n="field.documentType">ประเภทเอกสาร *</label>
             <div class="radio-group" id="document-type-group">
               <label class="radio-option">
@@ -131,19 +131,20 @@
             <span class="hint" data-i18n="field.documentType.hint">เลือกได้ประเภทเดียวต่อคำขอ ถ้ามีทั้งสองประเภทให้แยกส่ง</span>
           </div>
 
-          <div class="field" id="paper-source-field" style="display:none;">
+          <div class="field span-2" id="paper-source-field">
             <label data-i18n="field.paperSource">ผู้จัดเตรียมกระดาษ *</label>
-            <div class="radio-group" id="paper-source-group" style="display:none;">
-              <label class="radio-option">
-                <input type="radio" name="paperSource" value="office">
+            <div class="radio-group" id="paper-source-group">
+              <label class="radio-option disabled">
+                <input type="radio" name="paperSource" value="office" disabled>
                 <span data-i18n="option.paperSource.office">ฝ่ายทะเบียนจัดเตรียมให้</span>
               </label>
-              <label class="radio-option">
-                <input type="radio" name="paperSource" value="requester">
+              <label class="radio-option disabled">
+                <input type="radio" name="paperSource" value="requester" disabled>
                 <span data-i18n="option.paperSource.requester">ผู้ขอจัดเตรียมเอง</span>
               </label>
             </div>
-            <span class="hint" id="paper-source-fixed-notice" data-i18n="field.paperSource.fixedNotice" style="display:none;">เอกสารทั่วไป: ผู้ขอเป็นผู้จัดเตรียมกระดาษเอง (Requester-provided) ไม่มีตัวเลือกอื่น</span>
+            <span class="hint" id="paper-source-pick-type" data-i18n="field.paperSource.pickTypeFirst">เลือกประเภทเอกสารก่อน</span>
+            <span class="hint" id="paper-source-fixed-notice" data-i18n="field.paperSource.generalLocked" style="display:none;">เอกสารทั่วไป ผู้ขอจัดเตรียมกระดาษเอง</span>
           </div>
 
           <div class="field span-2">
@@ -160,7 +161,7 @@
 
           <div class="field">
             <label data-i18n="field.copies">จำนวนชุดที่ต้องการ *</label>
-            <input type="number" name="copies" id="copies" min="1" max="999" value="1" required>
+            <input type="number" name="copies" id="copies" min="1" max="9999" value="1" required>
             <span class="field-error" id="copies-error"></span>
           </div>
 
@@ -575,28 +576,31 @@
   // the type choice was just noise.
   const paperSourceField = document.getElementById("paper-source-field");
 
+  // The paper-source question is always on screen so it can't be skipped:
+  // before a document type is picked both choices are greyed out with a
+  // prompt; "general" locks it to requester-provided; "exam" opens both.
+  const paperSourcePickType = document.getElementById("paper-source-pick-type");
   function renderPaperSource() {
     const checked = document.querySelector('input[name="documentType"]:checked');
     const docType = checked ? checked.value : "";
-    paperSourceField.style.display = docType ? "" : "none";
 
-    if (docType === "exam") {
-      paperSourceGroup.style.display = "flex";
-      paperSourceFixedNotice.style.display = "none";
-      paperSourceInputs.forEach(function (input) { input.required = true; input.disabled = false; });
-    } else if (docType === "general") {
-      paperSourceGroup.style.display = "none";
-      paperSourceFixedNotice.style.display = "block";
-      paperSourceInputs.forEach(function (input) {
+    paperSourceFixedNotice.style.display = docType === "general" ? "block" : "none";
+    paperSourcePickType.style.display = docType ? "none" : "block";
+    paperSourceInputs.forEach(function (input) {
+      if (docType === "exam") {
+        input.required = true;
+        input.disabled = false;
+      } else if (docType === "general") {
         input.required = false;
         input.disabled = true;
         input.checked = input.value === "requester";
-      });
-    } else {
-      paperSourceGroup.style.display = "none";
-      paperSourceFixedNotice.style.display = "none";
-      paperSourceInputs.forEach(function (input) { input.required = false; input.disabled = true; input.checked = false; });
-    }
+      } else {
+        input.required = false;
+        input.disabled = true;
+        input.checked = false;
+      }
+      input.closest(".radio-option").classList.toggle("disabled", input.disabled);
+    });
     renderCalc();
   }
 
@@ -659,13 +663,13 @@
   copiesInput.addEventListener("input", renderCalc);
   printSideInputs.forEach(function (input) { input.addEventListener("change", renderCalc); });
 
-  // Only surface the 999-copy cap once the requester actually exceeds it —
+  // Only surface the 9999-copy cap once the requester actually exceeds it —
   // no upfront hint is shown, matching how the finishing-method page-count
   // limits above only speak up once violated.
   const copiesError = document.getElementById("copies-error");
   function validateCopies() {
     const copies = parseInt(copiesInput.value, 10) || 0;
-    const msg = copies > 999 ? t("field.copies.maxError") : "";
+    const msg = copies > 9999 ? t("field.copies.maxError") : "";
     copiesInput.setCustomValidity(msg);
     copiesError.textContent = msg;
     copiesInput.closest(".field").classList.toggle("invalid", !!msg);

@@ -6,6 +6,39 @@
 <title>ตรวจสอบสถานะการรับเอกสาร | ฝ่ายทะเบียน มฟล.</title>
 <link rel="stylesheet" href="/assets/css/style.css">
 <style>
+  /* One-time "sign out of Google" reminder after an officer signs in:
+     a large centred popup over a dimmed screen. */
+  .kiosk-gnotice {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(38, 34, 32, .55);
+    animation: kioskGnoticeFade .25s ease both;
+  }
+  .kiosk-gnotice.is-hiding { opacity: 0; transition: opacity .25s ease; }
+  .kiosk-gnotice-card {
+    position: relative; overflow: hidden; box-sizing: border-box;
+    width: min(560px, 100%); padding: 36px 32px 32px; text-align: center;
+    background: #fff; border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+  }
+  .kiosk-gnotice-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 72px; height: 72px; margin-bottom: 18px; border-radius: 50%;
+    background: var(--color-primary-tint); color: var(--color-primary);
+  }
+  .kiosk-gnotice-icon .icon, .kiosk-gnotice-icon svg { width: 34px; height: 34px; }
+  .kiosk-gnotice-title { margin: 0 0 10px; font-size: 26px; font-weight: 700; line-height: 1.35; color: var(--color-text); }
+  .kiosk-gnotice-text { margin: 0 0 26px; font-size: 17px; line-height: 1.6; color: var(--color-muted); }
+  .kiosk-gnotice-actions { display: flex; gap: 12px; }
+  .kiosk-gnotice-actions .btn { flex: 1 1 0; justify-content: center; padding: 14px 18px; font-size: 16px; }
+  .kiosk-gnotice-bar {
+    position: absolute; left: 0; bottom: 0; height: 5px; width: 100%;
+    background: var(--color-primary); transform-origin: left;
+    animation: kioskGnoticeBar 7s linear both;
+  }
+  @media (max-width: 480px) { .kiosk-gnotice-actions { flex-direction: column-reverse; } }
+  @keyframes kioskGnoticeFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes kioskGnoticeBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
   :root {
     /* MFU red & gold: soft red fills the page; champagne gold + cream are
        the companions (text, rules, ornaments, cream cards). Deep red stays
@@ -441,6 +474,30 @@
     <% } %>
   </div>
 </main>
+
+<% if (showGoogleNotice) { %>
+<div class="kiosk-gnotice" id="kiosk-gnotice" role="alertdialog" aria-labelledby="kiosk-gnotice-title">
+  <div class="kiosk-gnotice-card">
+    <div class="kiosk-gnotice-icon"><span class="icon" data-icon="log-out"><%- icon('log-out') %></span></div>
+    <h2 class="kiosk-gnotice-title" id="kiosk-gnotice-title" data-i18n="kiosk.googleNotice.title">ออกจากระบบ Google ก่อนเปิดให้บริการ</h2>
+    <p class="kiosk-gnotice-text" data-i18n="kiosk.googleNotice.body">จุดรับเอกสารนี้ยังใช้งานได้ตามปกติหลังออกจากระบบ Google และจะไม่มีใครเปิด Gmail ของคุณจากเครื่องนี้ได้</p>
+    <div class="kiosk-gnotice-actions">
+      <button type="button" class="btn btn-secondary" id="kiosk-gnotice-close" data-i18n="kiosk.googleNotice.close">ปิด</button>
+      <a class="btn btn-primary" href="https://accounts.google.com/Logout" target="_blank" rel="noopener" data-i18n="kiosk.googleNotice.link">ไปหน้าออกจากระบบ Google</a>
+    </div>
+    <span class="kiosk-gnotice-bar" aria-hidden="true"></span>
+  </div>
+</div>
+<script>
+  // Shown once after sign-in; closes by itself after 7 seconds or by hand.
+  (function () {
+    const box = document.getElementById("kiosk-gnotice");
+    const hide = function () { box.classList.add("is-hiding"); setTimeout(function () { box.remove(); }, 250); };
+    const timer = setTimeout(hide, 7000);
+    document.getElementById("kiosk-gnotice-close").addEventListener("click", function () { clearTimeout(timer); hide(); });
+  })();
+</script>
+<% } %>
 
 <script src="/assets/js/app.js"></script>
 <% if (authorized) { %>
