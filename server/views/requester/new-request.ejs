@@ -2,7 +2,7 @@
 <%- include("../partials/head", { title: isEditing ? "แก้ไขคำขอพิมพ์เอกสาร | ฝ่ายทะเบียน มฟล." : "ยื่นคำขอพิมพ์เอกสาร | ฝ่ายทะเบียน มฟล." }) %>
 <%- include("../partials/sidebar", { user, active }) %>
 <%- include("../partials/header", isEditing
-  ? { user, crumbKey: "crumb.editRequest", crumbFallback: "คำขอของฉัน / <strong>แก้ไขคำขอ</strong>" }
+  ? { user, crumbKey: "crumb.editRequest", crumbFallback: "คำขอของฉัน / <strong>แก้ไขคำขอ</strong>", back: { href: "/requester/my-requests", key: "nav.backToMyRequests", fallback: "กลับไปที่คำขอของฉัน" } }
   : { user, crumbKey: "crumb.newRequest", crumbFallback: "สร้างคำขอพิมพ์เอกสาร / <strong>กรอกแบบฟอร์ม</strong>" }) %>
 
   <main class="app-main">

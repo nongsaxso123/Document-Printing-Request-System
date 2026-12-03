@@ -1,6 +1,6 @@
 <%- include("../partials/head", { title: "รายละเอียดคำขอ | ฝ่ายทะเบียน มฟล." }) %>
 <%- include("../partials/sidebar", { user, active }) %>
-<%- include("../partials/header", { user, crumbKey, crumbFallback }) %>
+<%- include("../partials/header", { user, crumbKey, crumbFallback, back: { href: backHref, key: backLabelKey, fallback: backLabelFallback } }) %>
 
   <main class="app-main">
 
@@ -10,11 +10,6 @@
     </div>
 
     <div id="detail-content" style="display:none;">
-      <a class="rd-back" href="<%= backHref %>">
-        <span class="icon" data-icon="chevron-down"><%- icon('chevron-down') %></span>
-        <span data-i18n="<%= backLabelKey %>"><%= backLabelFallback %></span>
-      </a>
-
       <div class="rd-head">
         <h1 class="page-title" id="d-title">—</h1>
         <span class="badge" id="d-status">—</span>

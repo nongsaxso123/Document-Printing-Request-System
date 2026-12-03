@@ -106,14 +106,12 @@
     <!-- ---------- units of one category (drill-down) ---------- -->
     <div class="card admin-card" id="units-view" hidden>
       <div class="card-header">
-        <span class="units-view-head">
-          <button type="button" class="btn btn-secondary btn-sm" id="back-to-categories-btn">‹ <span data-i18n="adminUnits.backBtn">ประเภทหน่วยงาน</span></button>
-          <span class="units-view-heading">
-            <span class="units-view-eyebrow" data-i18n="adminUnits.unitTypeLabel">ประเภทหน่วยงาน</span>
-            <span class="units-view-title-row">
-              <strong id="units-view-title"></strong>
-              <span class="units-view-count" id="units-view-count"></span>
-            </span>
+        <%# Back to the categories: the button in the top bar (pushHeaderBack). %>
+        <span class="units-view-heading">
+          <span class="units-view-eyebrow" data-i18n="adminUnits.unitTypeLabel">ประเภทหน่วยงาน</span>
+          <span class="units-view-title-row">
+            <strong id="units-view-title"></strong>
+            <span class="units-view-count" id="units-view-count"></span>
           </span>
         </span>
         <button type="button" class="btn btn-primary btn-sm" id="add-unit-btn">
@@ -282,6 +280,7 @@
     revealForm(categoryFormCard);
     byId("category-nameTh").focus({ preventScroll: true });
     categorySnap = formSnapshot(categoryForm);
+    pushHeaderBack("categoryForm", "nav.backToList", function () { byId("category-cancel-btn").click(); });
   }
 
   // Guide the eye: open form → scroll to it and pulse its border; save or
@@ -327,6 +326,7 @@
   }
 
   function closeCategoryForm() {
+    removeHeaderBack("categoryForm");
     categoryFormCard.hidden = true;
     categorySnap = null;
     editingCategoryId = null;
@@ -533,9 +533,11 @@
     revealForm(unitFormCard);
     byId("unit-nameTh").focus({ preventScroll: true });
     unitSnap = formSnapshot(unitForm);
+    pushHeaderBack("unitForm", "nav.backToList", function () { byId("unit-cancel-btn").click(); });
   }
 
   function closeUnitForm() {
+    removeHeaderBack("unitForm");
     unitFormCard.hidden = true;
     unitSnap = null;
     editingUnitId = null;
@@ -594,7 +596,13 @@
     if (flashId) revealRow("unit-table-body", flashId, true);
   }
 
-  async function showUnitsView(categoryId) {
+  // Opening a category adds a browser history step, so the phone's own back
+  // button (and the header back button) return to the category list
+  // instead of leaving the page. fromHistory: called from popstate/reload.
+  async function showUnitsView(categoryId, fromHistory) {
+    if (!fromHistory) history.pushState({ unitsCategoryId: categoryId }, "");
+    pushHeaderBack("units", "adminUnits.backToCategories", leaveUnitsView);
+    window.scrollTo(0, 0);
     currentCategoryId = categoryId;
     closeCategoryForm();
     hideBannerNow();
@@ -605,7 +613,19 @@
     await refreshUnits();
   }
 
+  function leaveUnitsView() {
+    if (history.state && history.state.unitsCategoryId) history.back(); // popstate shows the list
+    else showCategoriesView();
+  }
+
+  window.addEventListener("popstate", function () {
+    const id = history.state && history.state.unitsCategoryId;
+    if (id) showUnitsView(id, true);
+    else if (currentCategoryId) showCategoriesView();
+  });
+
   function showCategoriesView() {
+    removeHeaderBack("units");
     currentCategoryId = null;
     closeUnitForm();
     hideBannerNow();
@@ -613,7 +633,6 @@
     byId("categories-view").hidden = false;
   }
 
-  byId("back-to-categories-btn").addEventListener("click", showCategoriesView);
   byId("add-unit-btn").addEventListener("click", function () { openUnitForm(null); });
   byId("unit-cancel-btn").addEventListener("click", function () {
     closeUnitForm();
@@ -652,7 +671,8 @@
     const movedAway = result.data.categoryId !== currentCategoryId;
     if (movedAway) {
       await refreshCategories();
-      showUnitsView(result.data.categoryId);
+      history.replaceState({ unitsCategoryId: result.data.categoryId }, "");
+      showUnitsView(result.data.categoryId, true);
     } else {
       await refreshUnits(result.data.id);
     }
@@ -731,5 +751,9 @@
     }
   });
 
-  refreshCategories();
+  // After a reload while a category was open, open it again.
+  refreshCategories().then(function () {
+    const id = history.state && history.state.unitsCategoryId;
+    if (id && categoryList.some(function (c) { return c.id === id; })) showUnitsView(id, true);
+  });
 </script>

@@ -437,9 +437,11 @@
     formCard.scrollIntoView({ behavior: "smooth", block: "start" });
     byId("loc-nameTh").focus({ preventScroll: true });
     formSnap = formSnapshot(locationForm);
+    pushHeaderBack("locationForm", "nav.backToList", function () { byId("location-cancel-btn").click(); });
   }
 
   function closeForm() {
+    removeHeaderBack("locationForm");
     formCard.hidden = true;
     editingId = null;
     formSnap = null;

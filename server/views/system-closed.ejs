@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ปิดปรับปรุงระบบชั่วคราว | ฝ่ายทะเบียน มฟล.</title>
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="<%= asset('/assets/css/style.css') %>">
 <style>
   :root {
     /* Same MFU red & gold palette as login.ejs / kiosk — soft red page,
@@ -317,7 +317,7 @@
   </section>
 </main>
 
-<script src="/assets/js/app.js"></script>
+<script src="<%= asset('/assets/js/app.js') %>"></script>
 <script>
   const customMessageTh = <%- safeJson(message || "") %>;
   // Auto-translated from customMessageTh when the admin saved it (see

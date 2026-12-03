@@ -2,8 +2,8 @@
 <%- include("../partials/sidebar", { user, active }) %>
 <% const isPreview = typeof preview !== "undefined" && preview; %>
 <%- include("../partials/header", isPreview
-  ? { user, crumbKey: "crumb.evaluationPreview", crumbFallback: "แบบประเมิน / <strong>ตัวอย่าง</strong>" }
-  : { user, crumbKey: "crumb.evaluate", crumbFallback: "คำขอของฉัน / <strong>ประเมินความพึงพอใจ</strong>" }) %>
+  ? { user, crumbKey: "crumb.evaluationPreview", crumbFallback: "แบบประเมิน / <strong>ตัวอย่าง</strong>", back: { href: "/admin/evaluation-form", key: "evaluate.preview.back", fallback: "กลับไปแก้ไขแบบประเมิน" } }
+  : { user, crumbKey: "crumb.evaluate", crumbFallback: "คำขอของฉัน / <strong>ประเมินความพึงพอใจ</strong>", back: { href: "/requester/my-requests", key: "nav.backToMyRequests", fallback: "กลับไปที่คำขอของฉัน" } }) %>
 <%
   // The questions come from the admin's form (src/evaluationForm.js).
   // Bilingual text is printed in Thai with data-th/data-en, and swapped by

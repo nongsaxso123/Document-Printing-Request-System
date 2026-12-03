@@ -1,6 +1,6 @@
 <%- include("../partials/head", { title: "ใบคำขอพิมพ์เอกสาร | ฝ่ายทะเบียน มฟล." }) %>
 <%- include("../partials/sidebar", { user, active }) %>
-<%- include("../partials/header", { user, crumbKey: "requestForm.crumb", crumbFallback: "ใบคำขอพิมพ์เอกสาร" }) %>
+<%- include("../partials/header", { user, crumbKey: "requestForm.crumb", crumbFallback: "ใบคำขอพิมพ์เอกสาร", back: { href: "/officer/history", key: "requestForm.backToHistory", fallback: "กลับไปที่ประวัติคำขอ" } }) %>
 
   <main class="app-main">
 

@@ -41,7 +41,27 @@
       <button type="button" class="nav-toggle" id="nav-toggle" aria-controls="app-sidebar" aria-expanded="false" data-i18n-title="nav.menu" title="เมนู">
         <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
       </button>
-      <div class="crumb" data-i18n="<%= crumbKey %>"><%- crumbFallback %></div>
+      <%# Back button for pages one level down (detail, edit, submitted,
+          profile). It sits in the sticky header so it stays in view while
+          scrolling. back = { href, key, fallback, history }: with history
+          set, it goes back one step when the person came from inside the
+          site, otherwise to href (see initHeaderBack in app.js). %>
+      <% if (typeof back !== "undefined" && back) { %>
+      <a class="btn btn-secondary header-back" href="<%= back.href %>"<% if (back.history) { %> data-back-history<% } %> data-i18n-title="<%= back.key %>" title="<%= back.fallback %>">
+        <span class="icon" data-icon="arrow-left"><%- icon('arrow-left') %></span>
+        <span class="header-back-full" data-i18n="<%= back.key %>"><%= back.fallback %></span>
+        <span class="header-back-short" data-i18n="nav.back">กลับ</span>
+      </a>
+      <% } else { %>
+      <%# Same button for sub-screens inside one page (a category's units, an
+          open add/edit form). Page scripts show it with pushHeaderBack(). %>
+      <button type="button" class="btn btn-secondary header-back" id="header-back-dyn" hidden>
+        <span class="icon" data-icon="arrow-left"><%- icon('arrow-left') %></span>
+        <span class="header-back-full"></span>
+        <span class="header-back-short" data-i18n="nav.back">กลับ</span>
+      </button>
+      <% } %>
+      <div class="crumb<% if (typeof back !== "undefined" && back) { %> has-back<% } %>" data-i18n="<%= crumbKey %>"><%- crumbFallback %></div>
     </div>
     <div class="header-actions">
       <div class="lang-toggle">
@@ -76,3 +96,7 @@
       </a>
     </div>
   </header>
+  <%# "Back to top": shows after scrolling down about one screen (initToTop in app.js). %>
+  <button type="button" class="to-top" id="to-top" data-i18n-title="nav.toTop" title="กลับขึ้นด้านบน" aria-label="กลับขึ้นด้านบน" hidden>
+    <span class="icon" data-icon="chevron-down"><%- icon('chevron-down') %></span>
+  </button>

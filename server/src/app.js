@@ -76,6 +76,18 @@ app.locals.safeJson = function safeJson(value) {
     .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
     .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 };
+// <%= asset("/assets/css/style.css") %> adds ?v=<last change time>, so a
+// browser fetches the CSS/JS again right after they change instead of
+// keeping an old copy (the owner and testers kept seeing old styles).
+const fs = require("fs");
+app.locals.asset = function asset(urlPath) {
+  try {
+    const stat = fs.statSync(path.join(__dirname, "../public", urlPath));
+    return urlPath + "?v=" + Math.floor(stat.mtimeMs).toString(36);
+  } catch (err) {
+    return urlPath;
+  }
+};
 app.use(express.static(path.join(__dirname, "../public")));
 app.use(express.urlencoded({ extended: false }));
 

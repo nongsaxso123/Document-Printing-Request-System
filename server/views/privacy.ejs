@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ประกาศความเป็นส่วนตัว | ฝ่ายทะเบียน มฟล.</title>
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="<%= asset('/assets/css/style.css') %>">
 <style>
   /* Public page (no login needed): readable single column, same fonts and
      colours as the rest of the app via style.css. */
@@ -202,7 +202,7 @@
   <span class="icon" data-icon="chevron-down"><%- icon('chevron-down') %></span>
 </button>
 
-<script src="/assets/js/app.js"></script>
+<script src="<%= asset('/assets/js/app.js') %>"></script>
 <script>
   // Show the notice in the page's language (the EN/TH toggle above).
   function syncPrivacyLang() {

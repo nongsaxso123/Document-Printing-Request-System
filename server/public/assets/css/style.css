@@ -131,6 +131,12 @@ html, body {
   background: var(--color-bg);
 }
 
+/* Browsers give form controls their own system font instead of inheriting
+   the page font, so <button class="btn"> showed a different font from
+   <a class="btn"> and from the text around it. Make every control use the
+   page font; rules that set font-family on a class still win. */
+button, input, select, textarea { font-family: inherit; }
+
 a { color: inherit; text-decoration: none; }
 
 /* ---------- App shell ---------- */
@@ -165,6 +171,55 @@ a { color: inherit; text-decoration: none; }
   color: var(--color-muted);
   min-width: 0;
 }
+
+/* Back button in the sticky header (pages one level down). Same .btn look
+   as the rest, a little shorter to fit the header, maroon text so it is
+   easy to spot. */
+.btn.header-back {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  gap: 6px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  white-space: nowrap;
+}
+.btn.header-back:hover { background: var(--color-primary-tint); border-color: var(--color-primary); color: var(--color-primary); }
+.header-back .icon { width: 18px; height: 18px; color: var(--color-primary); }
+.header-back-short { display: none; }
+/* With a back button the header gets busy: the crumb gives way first
+   (one line, cut with "…") so nothing wraps or pushes the icons off. */
+.header-lead:has(.header-back) { flex: 1 1 auto; margin-right: 16px; }
+.app-header .crumb.has-back { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-actions { flex: none; }
+/* Narrow desktop windows: hide the crumb next to the back button. */
+@media (max-width: 1200px) { .app-header .crumb.has-back { display: none; } }
+
+/* Back to top: round button, bottom right (left of the manuals button when
+   that one is in its corner). */
+.to-top {
+  position: fixed;
+  right: 24px;
+  bottom: var(--float-bottom);
+  z-index: 39;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(38, 34, 32, .18);
+  transition: background .15s ease;
+}
+.to-top[hidden] { display: none; }
+.to-top.beside-fab { right: 84px; }
+.to-top:hover { background: var(--color-primary-tint); }
+.to-top .icon { width: 22px; height: 22px; transform: rotate(180deg); }
+@media print { .to-top { display: none !important; } }
 
 /* ☰ — only shown once the sidebar turns into a drawer (≤1024px). */
 .nav-toggle {
@@ -561,23 +616,27 @@ a { color: inherit; text-decoration: none; }
 
 /* Floating manuals button (partials/header.ejs). Default bottom-right;
    after a drag, initManualFab() sets left/right + top inline. */
+/* --float-bottom: how high the floating buttons (manuals, back to top) sit,
+   raised on pages that have a sticky bar at the bottom so they never cover
+   its buttons. */
+body { --float-bottom: 24px; }
 .manual-fab {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  bottom: var(--float-bottom);
   z-index: 40;
   touch-action: none;
 }
 /* In its default corner, lift it above pages with a sticky save bar
    (a dragged button has inline top/bottom and is unaffected). */
-body:has(.savebar) .manual-fab,
-body:has(.profile-savebar) .manual-fab,
-body:has(.submitted-actions) .manual-fab,
-body:has(.rd-mobile-bar:not([hidden])) .manual-fab,
-body:has(.loc-form-card:not([hidden])) .manual-fab { bottom: 96px; }
+body:has(.savebar),
+body:has(.profile-savebar),
+body:has(.submitted-actions),
+body:has(.rd-mobile-bar:not([hidden])),
+body:has(.loc-form-card:not([hidden])) { --float-bottom: 96px; }
 /* New/edit request: the summary card turns into a bottom bar at 900px and
    below (see .request-summary), and the button must not cover "Submit". */
-@media (max-width: 900px) { body:has(.request-summary) .manual-fab { bottom: 120px; } }
+@media (max-width: 900px) { body:has(.request-summary) { --float-bottom: 120px; } }
 .manual-fab-btn {
   width: 48px;
   height: 48px;
@@ -680,7 +739,10 @@ body:has(.loc-form-card:not([hidden])) .manual-fab { bottom: 96px; }
 }
 .manual-dock-pop[hidden] { display: none; }
 @media (max-width: 600px) {
-  .manual-fab { right: 16px; bottom: 16px; }
+  body { --float-bottom: 16px; }
+  .manual-fab { right: 16px; }
+  .to-top { right: 16px; width: 44px; height: 44px; }
+  .to-top.beside-fab { right: 72px; }
 }
 
 /* ---------- Main content ---------- */
@@ -785,21 +847,15 @@ body:has(.loc-form-card:not([hidden])) .manual-fab { bottom: 96px; }
   padding: 20px;
 }
 
-/* admin/units.ejs drill-down heading: back button, then the category name
-   large with a small "Unit Type" label above and the unit count beside it. */
-.units-view-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
+/* admin/units.ejs drill-down heading, left-aligned like the categories
+   card: small "Unit Type" label, then the category name with the unit
+   count as a pill beside it. "Add unit" stays on the right. */
+#units-view .card-header { gap: 12px 16px; }
 .units-view-heading {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  padding-left: 16px;
-  border-left: 1px solid var(--color-border);
 }
 .units-view-eyebrow {
   font-size: 12px;
@@ -809,25 +865,26 @@ body:has(.loc-form-card:not([hidden])) .manual-fab { bottom: 96px; }
 }
 .units-view-title-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 6px 10px;
 }
 #units-view-title {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
-  color: var(--color-primary);
-  line-height: 1.25;
+  color: var(--color-text);
+  line-height: 1.35;
 }
 .units-view-count {
-  font-size: 13px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--color-muted);
+  white-space: nowrap;
 }
-@media (max-width: 600px) {
-  .units-view-head { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .units-view-heading { padding-left: 0; border-left: 0; }
-}
+#units-view #add-unit-btn { flex: none; }
 
 /* Action bar at the bottom of a form card (requester/new-request.ejs): its
    own padded, tinted strip under a rule instead of buttons floating against
@@ -1470,7 +1527,7 @@ p.hint { margin: 0; }
   .submitted-actions-group { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
   .submitted-actions-group .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding-left: 8px; padding-right: 8px; }
   /* Two rows of buttons: lift the manual button above both. */
-  body:has(.submitted-actions-group:first-child .btn:not([hidden])) .manual-fab { bottom: 140px; }
+  body:has(.submitted-actions-group:first-child .btn:not([hidden])) { --float-bottom: 140px; }
 }
 
 .radio-group,
@@ -2097,18 +2154,6 @@ p.hint { margin: 0; }
    sticky panel so Approve/Reject stays in view while scrolling the spec.
    Stacks to one column below 1000px with the spec first. Values wrap instead
    of truncating so long text is always fully readable. */
-.rd-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-.rd-back:hover { color: var(--color-primary); }
-.rd-back .icon { width: 14px; height: 14px; transform: rotate(90deg); }
 
 .rd-head {
   display: flex;
@@ -2552,7 +2597,11 @@ p.hint { margin: 0; }
 
 .copy-btn:hover { background: var(--color-bg); color: var(--color-primary); border-color: var(--color-primary); }
 .copy-btn .icon { width: 13px; height: 13px; }
-.copy-btn.copied { color: var(--color-success); border-color: var(--color-success); }
+.copy-btn.copied { color: #fff; background: var(--color-success); border-color: var(--color-success); animation: copy-pop .35s ease; }
+.copy-btn.copied .icon { animation: copy-check-in .3s ease; }
+@keyframes copy-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes copy-check-in { from { transform: scale(.4) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .copy-btn.copied, .copy-btn.copied .icon { animation: none; } }
 
 /* ---------- Confirm modal ---------- */
 .modal-overlay {
@@ -4145,6 +4194,9 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
 
   .user-chip .who { display: none; }
   .header-actions { gap: 10px; }
+  /* Back button: just "กลับ". */
+  .header-back-full { display: none; }
+  .header-back-short { display: inline; }
 
   .tab-row { align-items: stretch; }
   .tab-nav { max-width: 100%; overflow-x: auto; }
@@ -4157,6 +4209,8 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
 /* ---------- Phone ---------- */
 @media (max-width: 560px) {
   .app-header { height: 56px; padding: 0 12px; }
+  .header-lead { gap: 8px; }
+  .btn.header-back { height: 38px; padding: 0 12px; }
   .app { grid-template-rows: 56px 1fr; }
   .app-header .crumb {
     font-size: 13px;
@@ -4831,7 +4885,7 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
 .dd-check { flex: 0 0 16px; color: var(--color-primary); font-weight: 700; visibility: hidden; }
 .dd-opt.is-selected { color: var(--color-primary); font-weight: 600; }
 .dd-opt.is-selected .dd-check { visibility: visible; }
-.dd-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dd-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dd-sep { height: 1px; margin: 4px 6px; background: var(--color-border); }
 .dd-grid .dd-opt { justify-content: center; padding: 10px 4px; border: 1px solid var(--color-border); text-align: center; font-variant-numeric: tabular-nums; }
 .dd-grid .dd-opt:hover:not(:disabled), .dd-grid .dd-opt:focus-visible { border-color: var(--color-primary); background: var(--color-primary-tint); }
@@ -4844,6 +4898,10 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
 @media (max-width: 640px) { .db-filter-card .db-pick .dd { flex: 1 1 0; min-width: 0; } .dd-panel.is-grid { width: min(300px, calc(100vw - 32px)); } }
 /* every other <select> in the app, upgraded by app.js (.dd-auto) */
 .dd-auto { display: block; }
+/* Short choices (see sync() in app.js): the text box has a fixed minimum
+   width (--dd-chars = longest choice), so "10" never shows as "1…". */
+.dd-compact { flex-shrink: 0; }
+.dd-compact .dd-value { flex: 0 0 auto; min-width: calc(var(--dd-chars, 2) * 1ch + 4px); overflow: visible; text-overflow: clip; }
 .dd-auto[hidden] { display: none; }
 .dd-native { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
 .dd-btn.dd-field { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 14px; background: var(--color-surface); min-height: 42px; transition: border-color .15s ease, box-shadow .15s ease; }

@@ -1,6 +1,6 @@
 <%- include("partials/head", { title: "ข้อมูลส่วนตัว | ฝ่ายทะเบียน มฟล." }) %>
 <%- include("partials/sidebar", { user, active: null }) %>
-<%- include("partials/header", { user, crumbKey: "crumb.profile", crumbFallback: "โปรไฟล์ของฉัน / <strong>แก้ไขข้อมูล</strong>" }) %>
+<%- include("partials/header", { user, crumbKey: "crumb.profile", crumbFallback: "โปรไฟล์ของฉัน / <strong>แก้ไขข้อมูล</strong>", back: { href: user.role === "Requester" ? "/requester/my-requests" : user.role === "Admin" ? "/admin/officers" : "/officer/queue", key: "nav.back", fallback: "กลับ", history: true } }) %>
 
   <main class="app-main">
     <div class="profile-header">

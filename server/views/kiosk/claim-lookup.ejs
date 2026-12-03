@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ตรวจสอบสถานะการรับเอกสาร | ฝ่ายทะเบียน มฟล.</title>
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="<%= asset('/assets/css/style.css') %>">
 <style>
   /* One-time "sign out of Google" reminder after an officer signs in:
      a large centred popup over a dimmed screen. */
@@ -233,6 +233,7 @@
   .kiosk-wrap > .card > .card-body { padding: 32px 32px 30px; }
   .kiosk-wrap > .card > .card-header { padding: 22px 32px 16px; border-bottom-color: var(--color-border); }
   .kiosk-wrap > .card > .card-header .step-title { color: var(--color-success); }
+  .kiosk-countdown { margin-top: 4px; font-size: 13px; color: var(--color-muted); }
 
   .kiosk-wrap > .notice { border-radius: 14px; box-shadow: 0 12px 32px rgba(20, 4, 6, 0.25); }
 
@@ -466,6 +467,7 @@
       <span class="icon" data-icon="check-circle"><%- icon('check-circle') %></span>
       <div>
         <div data-i18n="kiosk.successNotice">รับเอกสารเรียบร้อยแล้ว ขอบคุณที่ใช้บริการ</div>
+        <div class="kiosk-countdown" id="kiosk-countdown" aria-live="polite"></div>
         <div style="margin-top:10px;">
           <button class="btn btn-secondary" id="kiosk-search-again-btn" data-i18n="handover.searchAgain">ค้นหารายการถัดไป</button>
         </div>
@@ -499,7 +501,7 @@
 </script>
 <% } %>
 
-<script src="/assets/js/app.js"></script>
+<script src="<%= asset('/assets/js/app.js') %>"></script>
 <% if (authorized) { %>
 <script>
   const claimInput = document.getElementById("claim-code-input");
@@ -513,6 +515,58 @@
   const workPhoneField = document.getElementById("k-receiver-work-phone-field");
   const confirmErrorNotice = document.getElementById("kiosk-confirm-error");
   let currentMatch = null;
+
+  // ---- Back to an empty screen (shared machine: the next person must not
+  // see the previous person's code, name or phone) ----
+  const RESET_AFTER_SUCCESS_S = 15;   // after "received", with a countdown
+  const RESET_WHEN_IDLE_MS = 90000;   // a looked-up request left on screen
+  let countdownTimer = null;
+  let idleTimer = null;
+
+  function clearReceiverFields() {
+    ["k-receiver-name", "k-receiver-work-phone", "k-receiver-workplace", "k-receiver-position"].forEach(function (id) {
+      document.getElementById(id).value = "";
+    });
+  }
+
+  function resetKiosk() {
+    clearInterval(countdownTimer); countdownTimer = null;
+    clearTimeout(idleTimer); idleTimer = null;
+    closeResultModal(); // the "handed over to {name}" popup, if still open
+    successNotice.style.display = "none";
+    resultCard.style.display = "none";
+    errorNotice.style.display = "none";
+    confirmErrorNotice.style.display = "none";
+    currentMatch = null;
+    claimInput.value = "";
+    clearReceiverFields();
+    window.scrollTo(0, 0);
+    claimInput.focus();
+  }
+
+  function startSuccessCountdown() {
+    const label = document.getElementById("kiosk-countdown");
+    let left = RESET_AFTER_SUCCESS_S;
+    const show = function () { label.textContent = t("kiosk.resetIn").replace("{n}", left); };
+    show();
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) return resetKiosk();
+      show();
+    }, 1000);
+  }
+
+  // Restarted on every touch, key or scroll while a request is on screen.
+  function armIdleReset() {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+    if (resultCard.style.display === "none") return;
+    idleTimer = setTimeout(resetKiosk, RESET_WHEN_IDLE_MS);
+  }
+  ["pointerdown", "keydown", "input", "scroll"].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (idleTimer) armIdleReset(); }, { passive: true });
+  });
 
   // A session can expire mid-use (Officer signed out in another tab, etc.)
   // — reload so the page re-renders its "please sign in" state instead of
@@ -574,6 +628,7 @@
       prefillReceiverForm();
       resultCard.style.display = "";
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      armIdleReset();
     } finally {
       searchBtn.disabled = false;
     }
@@ -619,8 +674,14 @@
         return;
       }
       const done = await res.json().catch(function () { return {}; });
+      clearTimeout(idleTimer); idleTimer = null;
       resultCard.style.display = "none";
+      // Clear the code and the receiver's details right away; only the
+      // "received" message stays, then the screen resets by itself.
+      claimInput.value = "";
+      clearReceiverFields();
       successNotice.style.display = "";
+      startSuccessCountdown();
       showActionResult(true, t("handover.result.done").replace("{ref}", done.referenceNo || currentMatch.runNumber || "").replace("{name}", name));
     } catch (err) {
       showActionResult(false, t("result.network"));
@@ -630,14 +691,7 @@
     }
   });
 
-  document.getElementById("kiosk-search-again-btn").addEventListener("click", function () {
-    successNotice.style.display = "none";
-    resultCard.style.display = "none";
-    errorNotice.style.display = "none";
-    currentMatch = null;
-    claimInput.value = "";
-    claimInput.focus();
-  });
+  document.getElementById("kiosk-search-again-btn").addEventListener("click", resetKiosk);
 
   document.addEventListener("odprs:langchange", function () {
     if (currentMatch) renderMatch();

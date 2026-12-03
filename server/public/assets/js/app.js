@@ -907,6 +907,11 @@ const TRANSLATIONS = {
   "nav.group.system": { th: "บัญชีและระบบ", en: "Accounts & System" },
   "nav.group.reference": { th: "ข้อมูลพื้นฐาน", en: "Reference Data" },
   "nav.menu": { th: "เมนู", en: "Menu" },
+  "nav.back": { th: "กลับ", en: "Back" },
+  "nav.backToMyRequests": { th: "กลับไปที่คำขอของฉัน", en: "Back to My Requests" },
+  "nav.toTop": { th: "กลับขึ้นด้านบน", en: "Back to top" },
+  "nav.backToList": { th: "กลับไปที่รายการ", en: "Back to the list" },
+  "adminUnits.backToCategories": { th: "กลับไปที่ประเภทหน่วยงาน", en: "Back to Unit Categories" },
   "nav.collapse": { th: "ย่อเมนู", en: "Collapse menu" },
   "nav.expand": { th: "ขยายเมนู", en: "Expand menu" },
 
@@ -1242,6 +1247,7 @@ const TRANSLATIONS = {
   "detail.receiverWorkPhoneLabel": { th: "เบอร์โทรศัพท์ที่ทำงาน", en: "Work Phone" },
   "detail.completedTimestampLabel": { th: "วันเวลาที่ส่งมอบสำเร็จ", en: "Handover Confirmed At" },
   "detail.copyBtn": { th: "คัดลอก", en: "Copy" },
+  "detail.copied": { th: "คัดลอกแล้ว", en: "Copied" },
   "detail.reviewedByLabel": { th: "ดำเนินการโดย (เจ้าหน้าที่)", en: "Reviewed By (Officer)" },
   "detail.approvedAtLabel": { th: "อนุมัติเมื่อ", en: "Approved At" },
   "detail.dropoffLocationLabel": { th: "สถานที่ส่งเอกสารต้นฉบับ", en: "Original Drop-off Location" },
@@ -1317,6 +1323,7 @@ const TRANSLATIONS = {
   "kiosk.forName": { th: "สำหรับ", en: "For" },
   "kiosk.confirmBtn": { th: "ยืนยันรับเอกสาร", en: "Confirm Pickup" },
   "kiosk.successNotice": { th: "รับเอกสารเรียบร้อยแล้ว ขอบคุณที่ใช้บริการ", en: "Pickup confirmed. Thank you." },
+  "kiosk.resetIn": { th: "หน้าจอจะกลับไปที่ช่องกรอกรหัสใน {n} วินาที", en: "Going back to the code entry in {n} seconds." },
   "kiosk.confirmError": { th: "ยืนยันไม่สำเร็จ กรุณาลองใหม่อีกครั้ง หรือแจ้งเจ้าหน้าที่", en: "Couldn't confirm pickup. Please try again, or ask staff for help." },
   "kiosk.tooManyRequests": { th: "ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง", en: "Too many attempts. Please wait a moment and try again." },
   "kiosk.needSignInTitle": { th: "จุดรับเอกสารนี้ยังไม่พร้อมใช้งาน", en: "This pickup station isn't ready yet" },
@@ -1568,7 +1575,6 @@ const TRANSLATIONS = {
   "adminUnits.categoriesTitle": { th: "ประเภทหน่วยงาน", en: "Unit Types" },
   "adminUnits.addCategoryBtn": { th: "เพิ่มประเภท", en: "Add Category" },
   "adminUnits.addUnitBtn": { th: "เพิ่มหน่วยงาน", en: "Add Unit" },
-  "adminUnits.backBtn": { th: "ประเภทหน่วยงาน", en: "Unit Types" },
   "adminUnits.unitTypeLabel": { th: "ประเภทหน่วยงาน", en: "Unit Type" },
   "adminUnits.unitCount": { th: "{n} หน่วยงาน", en: "{n} units" },
   "adminUnits.viewUnitsBtn": { th: "ดูหน่วยงาน ({n})", en: "View units ({n})" },
@@ -2062,6 +2068,7 @@ const ICONS = {
   // Notices
   "info": `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
   "clock": `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  "check": `<svg ${SVG_ATTRS}><polyline points="20 6 9 17 4 12"/></svg>`,
   "check-circle": `<svg ${SVG_ATTRS}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   "x-circle": `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
   "alert-circle": `<svg ${SVG_ATTRS}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
@@ -2344,6 +2351,95 @@ function initNavSections() {
 
 document.addEventListener("DOMContentLoaded", initNavSections);
 
+// Header back button (partials/header.ejs). With data-back-history (the
+// profile page, which can be opened from anywhere) it goes back one step
+// when the person came from inside the site, otherwise it follows href.
+function initHeaderBack() {
+  const link = document.querySelector(".header-back[data-back-history]");
+  if (!link) return;
+  link.addEventListener("click", function (e) {
+    let fromHere = false;
+    try { fromHere = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (err) {}
+    if (fromHere && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+}
+document.addEventListener("DOMContentLoaded", initHeaderBack);
+
+// Header back button for sub-screens inside one page, e.g. the units of one
+// category, or an add/edit form opened at the top of a list. Screens stack:
+//   pushHeaderBack("units", "adminUnits.backToCategories", showCategoriesView);
+//   pushHeaderBack("unitForm", "nav.backToList", closeTheForm);
+//   removeHeaderBack("unitForm");   // shows "units" again
+// The button always shows the most recent one still open.
+const HEADER_BACK_STACK = [];
+function renderHeaderBack() {
+  const btn = document.getElementById("header-back-dyn");
+  if (!btn) return;
+  const top = HEADER_BACK_STACK[HEADER_BACK_STACK.length - 1];
+  btn.hidden = !top;
+  if (!top) return;
+  btn.querySelector(".header-back-full").textContent = t(top.key);
+  btn.title = t(top.key);
+  const crumb = document.querySelector(".app-header .crumb");
+  if (crumb) crumb.classList.add("has-back");
+}
+function pushHeaderBack(id, key, onClick) {
+  removeHeaderBack(id, true);
+  HEADER_BACK_STACK.push({ id: id, key: key, onClick: onClick });
+  renderHeaderBack();
+}
+function removeHeaderBack(id, silent) {
+  const i = HEADER_BACK_STACK.findIndex(function (x) { return x.id === id; });
+  if (i !== -1) HEADER_BACK_STACK.splice(i, 1);
+  if (!silent) {
+    renderHeaderBack();
+    if (!HEADER_BACK_STACK.length) {
+      const crumb = document.querySelector(".app-header .crumb");
+      if (crumb) crumb.classList.remove("has-back");
+    }
+  }
+}
+document.addEventListener("DOMContentLoaded", function () {
+  const btn = document.getElementById("header-back-dyn");
+  if (!btn) return;
+  btn.addEventListener("click", function () {
+    const top = HEADER_BACK_STACK[HEADER_BACK_STACK.length - 1];
+    if (top) top.onClick();
+  });
+});
+document.addEventListener("odprs:langchange", renderHeaderBack);
+
+// "Back to top" button (partials/header.ejs): shown once the page has been
+// scrolled about one screen. When the manuals button is in its default
+// bottom-right spot, this one sits just to its left (class "beside-fab").
+function initToTop() {
+  const btn = document.getElementById("to-top");
+  if (!btn) return;
+  const fab = document.getElementById("manual-fab");
+  function sync() {
+    const show = window.scrollY > Math.max(400, window.innerHeight * 0.8);
+    btn.hidden = !show;
+    if (!show) return;
+    const fabInCorner = !!fab && !document.documentElement.classList.contains("manual-fab-docked")
+      && getComputedStyle(fab).display !== "none" && !fab.style.top;
+    btn.classList.toggle("beside-fab", fabInCorner);
+  }
+  function label() {
+    const text = t("nav.toTop");
+    btn.setAttribute("aria-label", text);
+  }
+  window.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("resize", sync);
+  document.addEventListener("odprs:langchange", label);
+  btn.addEventListener("click", function () {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  });
+  label();
+  sync();
+}
+document.addEventListener("DOMContentLoaded", initToTop);
+
 /* =====================================================================
    Copy-to-clipboard — any <button class="copy-btn" data-copy-target="elId">
    copies that element's textContent, with a brief checkmark as feedback.
@@ -2363,17 +2459,29 @@ function fallbackCopyToClipboard(text) {
 function copyToClipboard(text, btn) {
   if (!text) return;
 
+  // Swap the icon INSIDE the button (the <span class="icon" data-icon>)
+  // to a check for a moment, with a short pop. (It used to swap the
+  // button's own attribute, which wiped the icon span and left the check
+  // stuck there, so later clicks showed nothing.)
   function showCopied() {
     if (!btn) return;
-    const original = btn.getAttribute("data-icon");
-    btn.setAttribute("data-icon", "check-circle");
+    const icon = btn.querySelector("[data-icon]");
+    if (!icon) return;
+    if (!btn.dataset.iconOriginal) btn.dataset.iconOriginal = icon.getAttribute("data-icon");
+    if (!btn.dataset.titleOriginal) btn.dataset.titleOriginal = btn.title || "";
+    clearTimeout(btn._copiedTimer);
+    icon.setAttribute("data-icon", "check");
+    icon.innerHTML = ICONS["check"] || ICONS["check-circle"] || "";
+    btn.title = t("detail.copied");
+    btn.classList.remove("copied");
+    void btn.offsetWidth; // restart the pop on quick repeat clicks
     btn.classList.add("copied");
-    applyIcons();
-    setTimeout(function () {
-      btn.setAttribute("data-icon", original);
+    btn._copiedTimer = setTimeout(function () {
+      icon.setAttribute("data-icon", btn.dataset.iconOriginal);
+      icon.innerHTML = ICONS[btn.dataset.iconOriginal] || "";
+      btn.title = btn.dataset.titleOriginal;
       btn.classList.remove("copied");
-      applyIcons();
-    }, 1200);
+    }, 1400);
   }
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3441,6 +3549,14 @@ function initFilterCollapse(opts) {
       const text = opt ? labelOf(opt) : (sel.options.length ? t("dd.choose") : "");
       btn.querySelector(".dd-value").textContent = text;
       btn.title = text.length > 24 ? text : "";
+      // Short choices (rows per page 10/20/50, years): never cut them to
+      // "1…". The text box gets a fixed minimum width from the longest
+      // choice, so it fits even when a browser (Safari) sizes the button to
+      // its smallest possible width.
+      const longest = Math.max(0, ...Array.from(sel.options).map((o) => labelOf(o).length));
+      const compact = sel.options.length > 0 && longest <= 6;
+      wrap.classList.toggle("dd-compact", compact);
+      if (compact) wrap.style.setProperty("--dd-chars", String(longest));
       btn.disabled = sel.disabled;
       btn.classList.toggle("is-placeholder", !opt || (opt.value === "" && sel.required));
       // follow the select's own visibility (some pages hide it with style/hidden)
@@ -3471,7 +3587,27 @@ function initFilterCollapse(opts) {
       const up = below < 220 && above > below;
       const room = Math.max(160, Math.min(400, up ? above : below));
       panel.style.maxHeight = room + "px";
-      panel.style.minWidth = r.width + "px";
+      // At least as wide as the button AND as its longest choice. Measured
+      // here rather than left to the browser: Safari sizes the option
+      // buttons to almost nothing, so "10" showed as "1…".
+      let need = 0;
+      if (!panel.querySelector(".dd-grid")) {
+        const range = document.createRange();
+        panel.querySelectorAll(".dd-opt").forEach((o) => {
+          const label = o.querySelector(".dd-label");
+          // width of the text itself, whatever size its box currently has
+          if (label) range.selectNodeContents(label);
+          const check = o.querySelector(".dd-check");
+          const cs = getComputedStyle(o);
+          const w = (label ? Math.ceil(range.getBoundingClientRect().width) : 0) + (check ? check.offsetWidth + (parseFloat(cs.columnGap) || 0) : 0) +
+            parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+          if (w > need) need = w;
+        });
+        const pcs = getComputedStyle(panel);
+        need += parseFloat(pcs.paddingLeft) + parseFloat(pcs.paddingRight) + parseFloat(pcs.borderLeftWidth) + parseFloat(pcs.borderRightWidth) + 2;
+      }
+      // Long choices wrap instead (cap = the old 420px max-width).
+      panel.style.minWidth = Math.min(innerWidth - 16, Math.max(r.width, Math.min(420, Math.ceil(need)))) + "px";
       panel.style.top = "0px"; panel.style.left = "0px";
       const w = panel.offsetWidth, h = panel.offsetHeight;
       let left = Math.min(r.left, innerWidth - 8 - w);
