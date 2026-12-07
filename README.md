@@ -12,6 +12,16 @@ Officers get a queue of requests to approve or reject, a printing jobs page, a h
 
 Admins manage officers, departments and pickup/drop-off locations from inside the app, can schedule a maintenance window in advance and see an audit log of who did what.
 
+## Screenshots
+
+The data in these is sample data from the seed script.
+
+| Request form | Officer queue |
+|---|---|
+| ![New request form](docs/screenshots/1-new-request.png) | ![Officer approval queue](docs/screenshots/2-officer-queue.png) |
+| **Paper usage dashboard** | **Counter kiosk** |
+| ![Monthly paper usage compared with last year](docs/screenshots/3-dashboard.png) | ![Kiosk where people type their claim code](docs/screenshots/4-kiosk.png) |
+
 ## Built with
 
 Node.js 22 and Express, with EJS for the pages. Data lives in PostgreSQL through Prisma. Login uses Google OAuth via Passport, PDFs are rendered with Puppeteer, and email goes out through Nodemailer. Everything runs in Docker Compose, with Caddy in front handling HTTPS.
