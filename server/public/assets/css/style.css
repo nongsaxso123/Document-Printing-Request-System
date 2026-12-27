@@ -2456,7 +2456,8 @@ p.hint { margin: 0; }
   top: 0;
   right: 0;
   box-sizing: border-box;
-  width: 128pt;
+  width: max-content; /* grows if a browser enforces a bigger minimum font */
+  min-width: 128pt;
   border: 1.25pt solid #1a1a1a;
   color: #1a1a1a;
   text-align: center;
@@ -3457,6 +3458,8 @@ p.hint { margin: 0; }
      (an extra ~60pt of height = the form spilling onto a 2nd page). */
   .app { display: block !important; min-height: 0 !important; }
   .app-main { padding: 0 !important; }
+  /* Printing right after the page opens must not catch it mid fade-in. */
+  .app-main, .app-main * { animation: none !important; transition: none !important; }
   /* html too: with printBackground (pdf.js) the app's cream page colour
      otherwise shows in the empty space under the form. */
   html, body { background: #fff !important; }
@@ -3516,6 +3519,10 @@ p.hint { margin: 0; }
      takes its natural (already shrunk-to-fit) height. */
   html.pf-safari body { padding: 0 !important; }
   html.pf-safari .print-doc { min-height: 0; }
+  /* Safari cuts whatever touches the edge of the printable area, which
+     sliced off the right border of the pickup code box and the tables. Keep
+     the form a hair inside it. (iPhone/iPad: same rule below.) */
+  html.pf-safari .print-doc { padding: 0 2pt !important; }
   /* iPhone/iPad (Safari, and every iOS browser, which all run on WebKit):
      printing ignores "@page { margin: 0 }" and adds its own page margins on
      top of our 15mm body padding, so the page-filling 265mm form spilled
@@ -3524,7 +3531,7 @@ p.hint { margin: 0; }
      only supported by iOS WebKit, so desktop and Android are unaffected. */
   @supports (-webkit-touch-callout: none) {
     body { padding: 0 !important; }
-    .print-doc { min-height: 0; }
+    .print-doc { min-height: 0; padding: 0 2pt !important; }
   }
 
   .print-header {
@@ -4113,10 +4120,11 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
    ===================================================================== */
 
 /* ---------- TV & large screens ---------- */
-@media (min-width: 1920px) { :root { --screen-zoom: 1.12; } }
-@media (min-width: 2560px) { :root { --screen-zoom: 1.35; } }
-@media (min-width: 3400px) { :root { --screen-zoom: 1.75; } }
-@media (min-width: 1920px) {
+@media screen and (min-width: 1920px) { :root { --screen-zoom: 1.12; } }
+@media screen and (min-width: 2560px) { :root { --screen-zoom: 1.35; } }
+@media screen and (min-width: 3400px) { :root { --screen-zoom: 1.75; } }
+/* screen only: Safari would zoom the printed page as well. */
+@media screen and (min-width: 1920px) {
   html { zoom: var(--screen-zoom); }
   /* Zoom scales vh too — divide it back out, or every "full screen"
      layout would be taller than the screen. `html body` / `html .x`

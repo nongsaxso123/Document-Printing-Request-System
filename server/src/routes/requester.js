@@ -197,6 +197,7 @@ router.get("/request-submitted/:ref", async (req, res, next) => {
     // chosen on the form, or the current default for requests that predate
     // the Location table. See src/locations.js / admin/locations.ejs.
     const fallback = record.dropoffLocation ? null : await locations.getDefault("dropoff");
+    pdf.isolatePrintPage(res);
     res.render("requester/request-submitted", {
       user: req.user,
       active: "myRequests",

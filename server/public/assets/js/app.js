@@ -640,9 +640,9 @@ function fitPrintDocToPage() {
   // The form's room on the page: 265mm (see .print-doc in style.css), less
   // 2% spare for browsers whose text runs a little longer than Chromium's.
   // On Mac Safari the page margins are Safari's own (see markSafariPrint),
-  // so leave extra room for them and for its optional header/footer.
+  // so leave extra room for them, its optional header/footer, and Letter paper.
   markSafariPrint();
-  const budget = (isDesktopSafari() ? 250 : 265) * MM * 0.98;
+  const budget = (isDesktopSafari() ? 242 : 265) * MM * 0.98;
   return new Promise(function (resolve) {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
@@ -656,6 +656,9 @@ function fitPrintDocToPage() {
       frame.remove();
       resolve();
     };
+    // Big screens zoom the whole page (--screen-zoom), this A4 frame with it,
+    // which made the form measure too short. Cancel that out here.
+    frame.style.zoom = String(1 / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1));
     document.body.appendChild(frame);
     setTimeout(function () { finish(null); }, 5000);
     // Relative font URLs in the CSS resolve against style.css's own address.
@@ -663,18 +666,29 @@ function fitPrintDocToPage() {
     const base = mainSheet ? "<base href=\"" + mainSheet.href.replace(/"/g, "&quot;") + "\">" : "";
     const fd = frame.contentDocument;
     fd.open();
-    fd.write("<!doctype html><html><head><meta charset=\"utf-8\">" + base +
-      "<style>" + printLayoutCss() + ".print-doc{min-height:0 !important;zoom:1 !important;}</style></head>" +
+    // Same lang as the page: Firefox has its own minimum font size for Thai.
+    fd.write("<!doctype html><html lang=\"" + (document.documentElement.lang || "th") + "\"><head><meta charset=\"utf-8\">" + base +
+      "<style>" + printLayoutCss() + ".print-doc{min-height:0 !important;" + (isDesktopSafari() ? "padding:0 2pt !important;" : "") + "}</style></head>" +
       "<body><div class=\"app\"><main class=\"app-main\"><div class=\"card\">" + doc.outerHTML + "</div></main></div></body></html>");
     fd.close();
     // Wait until the fonts the form uses have loaded, then measure.
     const measure = function () {
       if (done) return;
       const clone = fd.querySelector(".print-doc");
+      clone.style.setProperty("zoom", "1", "important");
       void clone.offsetHeight; // lay out first, so the fonts it uses start loading
       (fd.fonts ? fd.fonts.ready : Promise.resolve()).then(function () {
-        const height = clone.getBoundingClientRect().height;
-        finish(height > budget ? Math.max(0.6, Math.floor((budget / height) * 1000) / 1000) : 1);
+        // Shrink, then measure again at that size: text doesn't always shrink
+        // in step (Firefox's minimum font size), so step down until it fits.
+        // Measured on the parent, which isn't zoomed itself.
+        let fit = 1;
+        for (let i = 0; i < 20; i++) {
+          clone.style.setProperty("zoom", String(fit), "important");
+          const height = clone.parentElement.getBoundingClientRect().height;
+          if (height <= budget || fit <= 0.6) break;
+          fit = Math.max(0.6, Math.floor(Math.min(fit - 0.005, fit * budget / height) * 1000) / 1000);
+        }
+        finish(fit);
       }, function () { finish(null); });
     };
     measure();

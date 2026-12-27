@@ -95,6 +95,13 @@ test.after(async () => {
   await pool.end();
 });
 
+// ---- printing in Safari ---------------------------------------------------------------
+test("the request form page gets its own browser process (Safari closed the print dialog without it)", { skip }, async () => {
+  const r = await get("/officer/request-form-view?ref=x", cookies.officer.cookie);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("cross-origin-opener-policy"), "same-origin");
+});
+
 // ---- DEV-01 kiosk session ------------------------------------------------------------
 test("DEV-01 kiosk sign-in: /kiosk works, every staff page and API is refused", { skip }, async () => {
   const k = cookies.kiosk.cookie;

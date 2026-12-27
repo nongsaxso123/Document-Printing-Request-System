@@ -164,4 +164,14 @@ async function renderPagePdf(path, cookieHeader) {
   }
 }
 
-module.exports = { renderPagePdf, pdfLimiter };
+// For the pages with the "Print request form" button. window.print() freezes
+// the page while the print dialog is open. In Safari on a Mac, tabs of this
+// site share one process, so a hidden tab (e.g. the history list the form was
+// opened from) froze too; Safari took it for hung after about 3 seconds,
+// killed the process, and the print dialog vanished. This header gives the
+// form its own process (rel="noopener" does not).
+function isolatePrintPage(res) {
+  res.set("Cross-Origin-Opener-Policy", "same-origin");
+}
+
+module.exports = { renderPagePdf, pdfLimiter, isolatePrintPage };

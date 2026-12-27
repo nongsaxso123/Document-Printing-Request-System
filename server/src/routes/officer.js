@@ -78,6 +78,7 @@ router.get("/evaluations", (req, res) => {
 });
 
 router.get("/request-form-view", (req, res) => {
+  pdf.isolatePrintPage(res);
   res.render("officer/request-form-view", { user: req.user, active: "history", ref: req.query.ref || "" });
 });
 
