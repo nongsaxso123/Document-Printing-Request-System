@@ -587,8 +587,10 @@ function renderPrintForm(record) {
     setCellNodes(receiverEl, [em]);
   }
 
-  const claim = record.claimCode ? `Claim Code: ${record.claimCode}   ` : "";
-  pfSet(document.getElementById("pf-footnote"), claim + t("pf.generated"), claim + pfBilingualKey("pf.generated"));
+  // Pickup code box in the header corner: only once the code exists.
+  document.getElementById("pf-claim-code").textContent = record.claimCode || "";
+  document.getElementById("pf-claim").hidden = !record.claimCode;
+  pfSet(document.getElementById("pf-footnote"), t("pf.generated"), pfBilingualKey("pf.generated"));
   schedulePrintFit();
 }
 
@@ -696,6 +698,7 @@ const TRANSLATIONS = {
   "pf.org": { th: "ฝ่ายทะเบียน มหาวิทยาลัยแม่ฟ้าหลวง", en: "Registrar Division, Mae Fah Luang University" },
   "pf.title": { th: "ใบคำขอพิมพ์เอกสาร", en: "Document Printing Request Form" },
   "pf.salutation": { th: "เรียน หัวหน้าฝ่ายทะเบียน", en: "To Head of the Registrar Division" },
+  "pf.claimCode": { th: "รหัสรับเอกสาร (Claim Code)", en: "Claim Code" },
   "pf.sec.requester": { th: "ข้อมูลผู้ขอ", en: "Requester Information" },
   "pf.sec.print": { th: "ข้อมูลการพิมพ์", en: "Print Specification" },
   "pf.sec.items": { th: "รายการที่ขอผลิต", en: "Items Requested" },

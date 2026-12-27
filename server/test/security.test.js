@@ -37,6 +37,8 @@ const fakePuppeteer = {
     const handlers = {};
     const page = {
       setDefaultTimeout() {},
+      async setViewport() {},
+      async evaluate() { return null; },
       async setRequestInterception(on) { page.intercept = on; },
       on(ev, fn) { handlers[ev] = fn; },
       async goto(url, opts) {

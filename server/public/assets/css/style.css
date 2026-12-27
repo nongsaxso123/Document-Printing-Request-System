@@ -2447,6 +2447,37 @@ p.hint { margin: 0; }
 .print-doc .print-org-en { font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em; margin-bottom: 8px; }
 .print-doc .print-doc-title { font-size: 19px; font-weight: 600; letter-spacing: 0.01em; margin-top: 4px; }
 .print-doc .print-salutation { font-size: 12.5px; color: var(--color-muted); margin-top: 6px; }
+/* Pickup code box in the header's empty top right corner. Absolute, so it
+   takes no height: the rest of the form stays exactly where it was. Same
+   look on screen and on paper; phones get their own spot further down. */
+.print-doc .print-header { position: relative; }
+.print-doc .pf-claim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  width: 128pt;
+  border: 1.25pt solid #1a1a1a;
+  color: #1a1a1a;
+  text-align: center;
+  white-space: nowrap;
+}
+.print-doc .pf-claim[hidden] { display: none; }
+.print-doc .pf-claim-label {
+  padding: 3pt 4pt;
+  border-bottom: 0.75pt solid #b8b0a6;
+  background: #f2efe9;
+  font-size: 8.5pt;
+  font-weight: 600;
+}
+.print-doc .pf-claim-code {
+  padding: 4pt 0 5pt 1.5pt; /* 1.5pt evens out the last digit's letter-spacing */
+  font-size: 25pt;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 1.5pt;
+  font-variant-numeric: tabular-nums;
+}
 
 .print-doc .print-section-label {
   font-size: 13.5px;
@@ -4327,6 +4358,8 @@ tr.row-flash td { animation: loc-row-flash 3s ease-out both; }
   .submitted-form-actions .btn { flex: 1 1 0; justify-content: center; }
   .print-doc.card-body { padding: 16px; }
   .print-doc .print-doc-title { font-size: 17px; }
+  /* No free corner on a phone: the pickup code goes under the heading. */
+  .print-doc .pf-claim { position: static; width: 100%; margin-top: 12px; }
 
   /* Field tables: every th/td pair becomes one row — label | value. */
   .print-doc .print-field-table:not(.print-approval-table),
